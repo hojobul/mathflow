@@ -51,6 +51,11 @@ export interface InterestScoreInput {
   scrapped: boolean;
 }
 
+export interface InterestScoreOptions {
+  /** false 면 아직 view_end 가 오지 않은(읽는 중) 세션 — 빠른 스킵 판정·감점을 보류한다. 기본 true. */
+  finalized?: boolean;
+}
+
 export function isQuickSkip(input: InterestScoreInput): boolean {
   const expectedMs = input.estimatedSeconds * 1000;
   if (expectedMs <= 0) return false;
@@ -61,6 +66,7 @@ export function isQuickSkip(input: InterestScoreInput): boolean {
 export function computeInterestScore(
   input: InterestScoreInput,
   weights: ScoreWeights = getScoreWeights(),
+  options: InterestScoreOptions = {},
 ): { score: number; quickSkip: boolean; dwellRatio: number } {
   const expectedMs = Math.max(1, input.estimatedSeconds * 1000);
   const dwellRatio = Math.min(input.dwellTimeMs / expectedMs, MAX_DWELL_RATIO);
@@ -74,7 +80,8 @@ export function computeInterestScore(
     (input.scrapped ? 2 : 0) +
     (input.answerRevealed ? 1 : 0);
 
-  const quickSkip = isQuickSkip(input);
+  // finalized: false — 아직 읽는 중인 스냅샷이면 빠른 스킵 판정·감점을 보류한다.
+  const quickSkip = (options.finalized ?? true) && isQuickSkip(input);
 
   const score =
     dwellRatio * weights.w1 + weightedInteractions * weights.w2 - (quickSkip ? 1 : 0) * weights.w3;

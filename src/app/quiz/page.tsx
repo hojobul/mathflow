@@ -49,7 +49,7 @@ export default function QuizPage() {
 
   useEffect(() => {
     if (!userId) return;
-    fetch(`/api/daily-quiz?userId=${userId}`)
+    fetch("/api/daily-quiz")
       .then((res) =>
         res.ok ? res.json() : Promise.reject(new Error(res.status === 404 ? "오늘의 퀴즈가 아직 없습니다." : `불러오기 실패 (${res.status})`)),
       )
@@ -100,7 +100,6 @@ export default function QuizPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           dailyQuizId: quiz.id,
           contentId: problem.id,
           answer,

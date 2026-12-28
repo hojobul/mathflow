@@ -17,13 +17,14 @@ interface RevealedHint extends HintMeta {
 
 interface HintLadderProps {
   contentId: string;
-  userId: string;
+  /** @deprecated 서버가 세션(비회원은 공용 게스트)으로 사용자를 판별하므로 더 이상 보내지 않는다. 호출부 호환용. */
+  userId?: string;
   hints: HintMeta[];
   onHintRevealed?: (hintId: string, order: number) => void;
 }
 
 /** 힌트를 순서대로만 열 수 있다: 핵심 개념, 접근법, 전체 풀이. */
-export function HintLadder({ contentId, userId, hints, onHintRevealed }: HintLadderProps) {
+export function HintLadder({ contentId, hints, onHintRevealed }: HintLadderProps) {
   const [revealed, setRevealed] = useState<RevealedHint[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -35,7 +36,7 @@ export function HintLadder({ contentId, userId, hints, onHintRevealed }: HintLad
     if (!next || loading) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/content/${contentId}/hints?userId=${userId}&upTo=${next.order}`);
+      const res = await fetch(`/api/content/${contentId}/hints?upTo=${next.order}`);
       if (!res.ok) throw new Error();
       const data = await res.json();
       const revealedHint = data.hints.find((h: RevealedHint) => h.order === next.order);

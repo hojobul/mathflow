@@ -8,10 +8,11 @@
  * Grammar (lowest to highest precedence — note unary minus sits *below*
  * "^", matching convention: "-x^2" parses as "-(x^2)", not "(-x)^2"):
  *   expr   := term (("+" | "-") term)*
- *   term   := unary (("*" | "/") unary)*
+ *   term   := unary (("*" | "/") unary | unary)*   // 붙어 쓴 항은 곱셈: 2x, 2(x+1), (x+1)(x-1)
  *   unary  := "-" unary | power
  *   power  := atom ("^" unary)?         // right-associative; exponent may itself be signed (2^-1)
  *   atom   := number | ident | ident "(" expr ")" | "(" expr ")"
+ *             // ident "(" 는 알려진 함수 이름(sin, cos, …)일 때만 함수 호출, 아니면 변수×괄호
  */
 
 type Node =
@@ -124,9 +125,17 @@ function parse(source: string): Node {
 
   function parseTerm(): Node {
     let node = parseUnary();
-    while (peek() && peek().type === "op" && ((peek() as { op: string }).op === "*" || (peek() as { op: string }).op === "/")) {
-      const op = (next() as { op: string }).op as "*" | "/";
-      node = { kind: "bin", op, left: node, right: parseUnary() };
+    while (peek()) {
+      const tok = peek() as Token;
+      if (tok.type === "op" && (tok.op === "*" || tok.op === "/")) {
+        const op = (next() as { op: string }).op as "*" | "/";
+        node = { kind: "bin", op, left: node, right: parseUnary() };
+      } else if (startsAtom(tok)) {
+        // 병치(암시적 곱셈): 2x, 2(x+1), (x-1)(x+1), 2sin(x)
+        node = { kind: "bin", op: "*", left: node, right: parseUnary() };
+      } else {
+        break;
+      }
     }
     return node;
   }
@@ -160,7 +169,7 @@ function parse(source: string): Node {
     }
     if (tok.type === "ident") {
       next();
-      if (peek() && peek().type === "op" && (peek() as { op: string }).op === "(") {
+      if (Object.prototype.hasOwnProperty.call(FUNCTIONS, tok.name) && peek() && peek().type === "op" && (peek() as { op: string }).op === "(") {
         next(); // consume "("
         const arg = parseExpr();
         if (!peek() || (peek() as { op: string }).op !== ")") throw new ExpressionError("닫는 괄호가 없습니다");
@@ -182,4 +191,10 @@ function parse(source: string): Node {
   const result = parseExpr();
   if (pos < tokens.length) throw new ExpressionError("수식 끝에 해석되지 않은 문자가 있습니다");
   return result;
+}
+
+/** 다음 토큰이 새 항(숫자·변수·여는 괄호)을 시작하는지 — 병치 곱셈 판별용. */
+function startsAtom(tok: Token | undefined): boolean {
+  if (!tok) return false;
+  return tok.type === "num" || tok.type === "ident" || (tok.type === "op" && tok.op === "(");
 }
