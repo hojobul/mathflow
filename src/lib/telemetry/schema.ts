@@ -68,11 +68,13 @@ export const ContentSession = z.object({
 });
 export type ContentSession = z.infer<typeof ContentSession>;
 
+export const BATCH_MAX_SESSIONS = 50;
+
 export const BehaviorBatchPayload = z.object({
   userId: z.string(),
   feedSessionId: z.string(), // groups every content session in one feed scroll
   clientSentAt: z.string().datetime(),
-  sessions: z.array(ContentSession).min(1).max(50),
+  sessions: z.array(ContentSession).min(1).max(BATCH_MAX_SESSIONS),
 });
 export type BehaviorBatchPayload = z.infer<typeof BehaviorBatchPayload>;
 

@@ -1,5 +1,6 @@
 import { PUBLICLY_LISTED } from "@/lib/content/access";
 import { prisma } from "@/lib/prisma";
+import { pageAfterCursor } from "./cursor";
 
 const SEEN_CONTENT_COOLDOWN_HOURS = 12;
 const EXPLORATION_JITTER = 0.15; // small randomness so the feed isn't fully deterministic
@@ -78,15 +79,9 @@ export async function getPersonalizedFeed(
     })
     .sort((a, b) => b.rankScore - a.rankScore);
 
-  const startIndex = options.cursor
-    ? Math.max(0, ranked.findIndex((r) => r.contentId === options.cursor) + 1)
-    : 0;
-  const page = ranked.slice(startIndex, startIndex + limit);
-
-  return {
-    items: page,
-    nextCursor: page.length === limit ? page[page.length - 1].contentId : null,
-  };
+  // 커서 콘텐츠가 후보에서 사라졌으면(최근 열람 제외 등) 첫 페이지로 돌아가지 않고 빈 페이지로 끝낸다.
+  // 커서 계산은 순수 함수로 분리했다(src/lib/recommendation/cursor.ts).
+  return pageAfterCursor(ranked, limit, options.cursor);
 }
 
 async function getSubscribedCreatorIds(userId: string): Promise<Set<string>> {

@@ -174,7 +174,8 @@ model HintView {
   userId   String
   viewedAt DateTime @default(now())
 
-  @@index([hintId, userId])
+  // 같은 사용자×힌트는 한 번만 기록한다(반복 호출로 행이 무한히 쌓이지 않도록).
+  @@unique([hintId, userId])
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -353,6 +354,9 @@ model UserSubmission {
   timeTakenMs Int
   submittedAt DateTime @default(now())
 
+  // 한 사용자×퀴즈×문제에는 제출 1건만. 동시 제출 경합도 DB 제약으로 막는다.
+  // (dailyQuizId 가 NULL 인 일반 제출은 Postgres 에서 NULL 끼리 중복이 허용되어 영향 없다.)
+  @@unique([userId, dailyQuizId, contentId])
   @@index([contentId, isCorrect])
   @@index([dailyQuizId, isCorrect])
   @@index([userId, dailyQuizId])

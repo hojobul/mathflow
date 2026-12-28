@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getOrCreateGuestUser, getSessionAppUser } from "@/lib/auth/currentUser";
 import { toPublicAnswerSpec } from "@/lib/grading";
 
 function todayUtcDateOnly(): Date {
@@ -7,9 +8,10 @@ function todayUtcDateOnly(): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-/** GET /api/daily-quiz?userId=... — today's 3-minute Daily Math Rush. */
-export async function GET(req: NextRequest) {
-  const userId = req.nextUrl.searchParams.get("userId");
+/** GET /api/daily-quiz — today's 3-minute Daily Math Rush. 제출 상태는 세션 사용자 기준으로 조회한다. */
+export async function GET() {
+  // 쿼리 파라미터 userId 를 그대로 믿으면 타인의 제출 상태를 조회할 수 있다 — 세션에서 결정한다.
+  const user = (await getSessionAppUser()) ?? (await getOrCreateGuestUser());
 
   const quiz = await prisma.dailyQuiz.findUnique({
     where: { date: todayUtcDateOnly() },
@@ -28,12 +30,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "no daily quiz scheduled for today" }, { status: 404 });
   }
 
-  const submissions = userId
-    ? await prisma.userSubmission.findMany({
-        where: { userId, dailyQuizId: quiz.id },
-        select: { contentId: true, isCorrect: true },
-      })
-    : [];
+  const submissions = await prisma.userSubmission.findMany({
+    where: { userId: user.id, dailyQuizId: quiz.id },
+    select: { contentId: true, isCorrect: true },
+  });
   const submissionByContent = new Map(submissions.map((s) => [s.contentId, s.isCorrect]));
 
   return NextResponse.json({
